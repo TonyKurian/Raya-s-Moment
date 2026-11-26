@@ -68,7 +68,7 @@ The original is then uploaded untouched. Videos get a poster frame. Videos over 
    | `ACCESS_TEAM` | the team name from step 5, for example `rayas` |
    | `ACCESS_AUD` | the AUD tag from step 5 |
 
-7. **Redeploy.** Go to **Deployments**, open the latest one, and select **Retry deployment**. Then open the site and press **Tony's sign in**.
+7. **Redeploy** so the new settings apply. In the Pages project, open the **Deployments** tab, press the **⋯** menu at the right of the latest deployment, and choose **Retry deployment**. Any new push to `main` does the same. Then open the site and press **Tony's sign in**.
 
 From then on, every change pushed to the `main` branch goes live by itself.
 
