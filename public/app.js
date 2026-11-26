@@ -839,5 +839,17 @@
   route();
   load().then(function () { root.dataset.ready = 1; route(); }).catch(function (e) { root.dataset.ready = 1; fail(e); });
 
+  /* ---------- Add to home screen ---------- */
+  var standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var installEvt = null, ib = $("install");
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; if (!standalone) ib.hidden = false; });
+  if (ios && !standalone) ib.hidden = false;
+  ib.onclick = function () {
+    if (installEvt) { installEvt.prompt(); installEvt.userChoice.then(function (c) { if (c.outcome === "accepted") ib.hidden = true; installEvt = null; }); return; }
+    toast(ios ? "In Safari, tap the Share button, then “Add to Home Screen”." : "Open your browser menu (⋮) and choose “Install app” or “Add to Home screen”.");
+  };
+  window.addEventListener("appinstalled", function () { ib.hidden = true; toast("Raya’s Moments is on your home screen."); });
+
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(function () {});
 })();
