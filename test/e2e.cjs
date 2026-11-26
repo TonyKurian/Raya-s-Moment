@@ -63,5 +63,6 @@ const S = __dirname, OUT = process.env.OUT || __dirname, U = 'http://localhost:8
   await p.click('#pending .pl .btn.pri'); await p.waitForTimeout(500); console.log('envelopes', await p.$$eval('.envelope:not(.new)', x => x.map(e => e.textContent)));
   await p.screenshot({ path: OUT + '/s-letters.png' });
   console.log('ERRORS', errs);
+  const real = errs.filter(x => !/Failed to load resource/.test(x)); if (real.length) process.exitCode = 1;
   await b.close();
 })();
