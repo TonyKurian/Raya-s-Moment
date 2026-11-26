@@ -171,10 +171,10 @@
       .concat(gal.map(function (g) { var t = new Date(g.taken); return { d: new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12), g: g }; }))
       .filter(function (c) { return c.d < today; });
     function calMonths(d) { return (today.getFullYear() - d.getFullYear()) * 12 + today.getMonth() - d.getMonth(); }
-    function pick(test) { var hit = cands.filter(test); var ms = hit.filter(function (c) { return c.m; }); return (ms.length ? ms : hit).sort(function (a, b) { return a.d - b.d; })[0] || null; }
-    var otd = pick(function (c) { return c.d.getDate() === today.getDate() && c.d.getMonth() === today.getMonth(); }), label;
+    function findMemory(test) { var hit = cands.filter(test); var ms = hit.filter(function (c) { return c.m; }); return (ms.length ? ms : hit).sort(function (a, b) { return a.d - b.d; })[0] || null; }
+    var otd = findMemory(function (c) { return c.d.getDate() === today.getDate() && c.d.getMonth() === today.getMonth(); }), label;
     if (otd) { var yrs = today.getFullYear() - otd.d.getFullYear(); label = "On this day, " + (yrs === 1 ? "last year" : yrs + " years ago"); }
-    if (!otd) { otd = pick(function (c) { return c.d.getDate() === today.getDate(); }); if (otd) { var n = calMonths(otd.d); label = "On this day, " + (n === 1 ? "last month" : n + " months ago"); } }
+    if (!otd) { otd = findMemory(function (c) { return c.d.getDate() === today.getDate(); }); if (otd) { var n = calMonths(otd.d); label = "On this day, " + (n === 1 ? "last month" : n + " months ago"); } }
     if (!otd && cands.length) {
       // nearest by day of the year
       var doy = function (d) { return Math.floor((new Date(2001, d.getMonth(), d.getDate()) - new Date(2001, 0, 1)) / 864e5); }, t0 = doy(today);
@@ -467,7 +467,11 @@
       var b = document.createElement("button"); b.type = "button"; b.className = "first" + (m ? " done" : "");
       b.innerHTML = '<span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div class="ph2">' + (c ? '<img loading="lazy" alt=""' + (m.tone ? "" : ' class="raw"') + ' src="' + src(c, "thumb") + '">' : '<em>' + (m ? "★" : "not yet") + '</em>') + '</div><b>' + esc(n) + '</b><small>' + (m ? fmt(day(m.date)) + " · " + ageLong(day(m.date)) : D.owner ? "Mark a Moment with this to tick it" : DAD + " ticks this when it happens") + '</small>';
       b.setAttribute("aria-label", n + (m ? ", done " + fmt(day(m.date)) : ", not yet"));
-      b.onclick = function () { if (m) openMoment(m.id, 0); else $("fnote").textContent = n + " is still to come." + (D.owner ? " When it happens, choose it under “Is it a first?” as you add the Moment." : ""); };
+      b.onclick = function () {
+        if (m) { openMoment(m.id, 0); return; }
+        if (D.owner) { tickFirst(n, b); return; }
+        $("fnote").textContent = n + " is still to come."; toast(n + " is still to come. " + DAD + " ticks it when it happens.");
+      };
       if (!m && D.owner && D.firsts.indexOf(n) >= 0) {
         var x = document.createElement("span"); x.className = "fx tony-only"; x.textContent = "×"; x.setAttribute("role", "button"); x.setAttribute("aria-label", "Remove " + n + " from the list"); x.tabIndex = 0;
         x.style.cssText = "position:absolute;right:8px;top:6px;font-size:20px;color:var(--soft);padding:2px 6px";
@@ -477,6 +481,28 @@
       grid.appendChild(b);
     });
     ringN = done; ringOf = names.length;
+  }
+  // Tony taps a first that hasn't happened yet: link it to a Moment, or start a new one for it.
+  function tickFirst(n, from) {
+    ctx = { type: "f" }; lastFocus = from;
+    $("lb-media").innerHTML = ""; $("lb-media").className = "media";
+    $("lb-cap").textContent = "★ " + n;
+    $("lb-w").className = "w";
+    var free = sortedMoments().reverse().filter(function (x) { return !x.first; });
+    $("lb-w").textContent = free.length ? "Did it happen? Tick it by linking the Moment it belongs to, or start a new Moment for it." : "Did it happen? Start a Moment for it and it’s ticked as soon as you save.";
+    $("lb-heart").innerHTML = "";
+    $("lb-tools").innerHTML = (free.length ? '<select id="lb-fm" aria-label="Which Moment">' + free.map(function (x) { return '<option value="' + x.id + '">' + esc(x.title) + ' · ' + fmt(day(x.date)) + '</option>'; }).join("") + '</select><button type="button" class="btn pri" id="lb-ft">✓ Tick it</button>' : "") +
+      '<button type="button" class="btn' + (free.length ? "" : " pri") + '" id="lb-fn">+ New Moment for this first</button>';
+    if ($("lb-ft")) $("lb-ft").onclick = function () {
+      var id = $("lb-fm").value, mm = D.moments.find(function (x) { return x.id === id; }), btn = this; btn.disabled = true;
+      api("PATCH", "/tony/api/moments/" + id, { first: n }).then(function (r) {
+        Object.assign(mm, r); closeLB(); renderAll(); ring(); toast("★ " + n + " ticked, on " + fmt(day(mm.date)) + ".");
+        if (!reduce) { var card = [].find.call($("fgrid").children, function (c) { return c.querySelector("b").textContent === n; }); if (card) card.animate([{ transform: "scale(.9)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 520, easing: "cubic-bezier(.34,1.45,.64,1)" }); }
+      }).catch(function (e) { btn.disabled = false; fail(e); });
+    };
+    $("lb-fn").onclick = function () { closeLB(); location.hash = "#add"; setTimeout(function () { fs.value = n; upd(); bump(); t.focus(); }, 60); };
+    $("lb-prev").hidden = $("lb-next").hidden = true;
+    lbOpen();
   }
   var ringN = 0, ringOf = 0;
   function ring() {
