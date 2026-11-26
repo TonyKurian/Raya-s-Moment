@@ -1,6 +1,6 @@
 /* Raya's Moments: uploading photos, videos and voice notes.
-   For every photo the phone makes a smaller fast copy (for the album) and a thumbnail (for the
-   Gallery). The original is always uploaded untouched. Big videos go up in 50 MB parts. */
+   For every photo the phone makes a large, sharp copy (2560 px, for the album) and a thumbnail (for
+   the Gallery). Opening a photo full size shows the untouched original. The original is always uploaded untouched. Big videos go up in 50 MB parts. */
 (function () {
   "use strict";
 
@@ -55,7 +55,7 @@
   function photoCopies(file) {
     if (!window.createImageBitmap) return Promise.resolve(null);
     return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
-      return Promise.all([toJpeg(bmp, bmp.width, bmp.height, 1800, 0.86), toJpeg(bmp, bmp.width, bmp.height, 480, 0.8)])
+      return Promise.all([toJpeg(bmp, bmp.width, bmp.height, 2560, 0.92), toJpeg(bmp, bmp.width, bmp.height, 640, 0.85)])
         .then(function (b) { var o = { display: b[0], thumb: b[1], w: bmp.width, h: bmp.height }; bmp.close && bmp.close(); return o; });
     }).catch(function () { return null; }); // e.g. HEIC on a browser that cannot read it: the original still goes up
   }
@@ -70,7 +70,7 @@
       v.onseeked = function () {
         var w = v.videoWidth, h = v.videoHeight, dur = v.duration;
         if (!w || !h) return finish({ dur: dur });
-        Promise.all([toJpeg(v, w, h, 1280, 0.84), toJpeg(v, w, h, 480, 0.8)]).then(function (b) {
+        Promise.all([toJpeg(v, w, h, 1920, 0.9), toJpeg(v, w, h, 640, 0.85)]).then(function (b) {
           finish({ display: b[0], thumb: b[1], w: w, h: h, dur: dur });
         }).catch(function () { finish({ dur: dur }); });
       };

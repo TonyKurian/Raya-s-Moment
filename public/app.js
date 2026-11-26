@@ -201,7 +201,7 @@
     document.querySelector(".latest").hidden = !last.length;
     last.forEach(function (m) {
       var f = document.createElement("figure"); f.className = "print" + (m.tone ? "" : " raw"); f.tabIndex = 0; f.dataset.mo = m.id;
-      f.innerHTML = '<img alt="' + esc(m.title) + '" loading="lazy" src="' + src(cover(m), "thumb") + '"><figcaption><span>' + esc(m.title) + '</span>' + heartBtn(m, true) + '</figcaption>';
+      f.innerHTML = '<img alt="' + esc(m.title) + '" loading="lazy" decoding="async" src="' + src(cover(m), "display") + '"><figcaption><span>' + esc(m.title) + '</span>' + heartBtn(m, true) + '</figcaption>';
       latest.appendChild(f);
     });
   }
@@ -293,7 +293,7 @@
     return '<figure class="print' + (feat ? " feat" : "") + (m.tone ? "" : " raw") + '" tabindex="0" data-mo="' + m.id + '" data-k="' + k + '">' +
       (feat ? '<span class="star" aria-hidden="true">Moment of the month</span>' : "") +
       (vid ? '<span class="phl" style="left:auto;right:16px;top:auto;bottom:' + (feat ? 70 : 52) + 'px;background:var(--ink);color:#fff">▶ ' + (med.dur ? mmss(med.dur) : "Video") + '</span>' : "") +
-      '<img loading="lazy" alt="' + esc(m.title) + '" src="' + src(id, feat ? "display" : "thumb") + '"><figcaption><span>' + (extra || "") + '</span></figcaption></figure>';
+      '<img loading="lazy" decoding="async" alt="' + esc(m.title) + '" src="' + src(id, "display") + '"><figcaption><span>' + (extra || "") + '</span></figcaption></figure>';
   }
   function spread(m, i) {
     var s = document.createElement("article"); s.className = "spread"; s.id = "sp-" + m.id;
@@ -348,9 +348,24 @@
     var sel = sp.querySelector("[data-efirst]"); sel.length = 1;
     firstNames().forEach(function (n) { var o = document.createElement("option"); o.textContent = n; sel.appendChild(o); });
     sel.value = m.first || ""; sp.querySelector("[data-edate]").value = m.date;
+    drawStrip(sp);
     sp.querySelector("[data-ebday]").checked = m.birthday; sp.querySelector("[data-etone]").checked = m.tone;
     h.focus();
     try { var r = document.createRange(); r.selectNodeContents(h); r.collapse(false); var s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) {}
+  }
+  // Show the edited photo choice in the collage straight away
+  function previewEdit(sp) {
+    var ids = editing.media.filter(function (x) { return byId[x]; }), figs = sp.querySelectorAll(".collage .print");
+    figs.forEach(function (f, k) { var id = ids[k], im = f.querySelector("img"); f.style.display = id ? "" : "none"; if (id && im) { im.src = src(id, "display"); f.dataset.k = k; } });
+  }
+  function drawStrip(sp) {
+    var bar = sp.querySelector(".ebar"), st = bar.querySelector(".estrip");
+    if (!st) { st = document.createElement("div"); st.className = "estrip"; bar.insertBefore(st, bar.firstChild); }
+    var ids = editing.media.filter(function (x) { return byId[x]; });
+    st.innerHTML = ids.map(function (id, k) {
+      return '<button type="button" class="et' + (k === 0 ? " cov" : "") + '" data-eid="' + id + '" aria-label="' + (k === 0 ? "Cover photo" : "Make this the cover") + '"><img alt="" src="' + src(id, "thumb") + '">' + (k === 0 ? '<span class="cv">Cover</span>' : "") +
+        '<span class="rmx" role="button" tabindex="0" data-erm="' + id + '" aria-label="Remove from this Moment">×</span></button>';
+    }).join("") + '<span class="estrip-note">' + (ids.length ? "Tap × to take a photo out of this Moment (it stays in the Gallery). Tap a photo to make it the cover." : "No photos in this Moment. Use “Change photos” to pick some.") + '</span>';
   }
   function cancelEdit() { if (!editing) return; editing = null; renderSpreads(); }
   function saveEdit() {
@@ -374,11 +389,17 @@
     var sp = $("sp-" + editing.id);
     if (e.target.closest("[data-esave]")) saveEdit();
     else if (e.target.closest("[data-ecancel]")) cancelEdit();
+    else if ((b = e.target.closest("[data-erm]"))) {
+      var rid = b.dataset.erm; editing.media = editing.media.filter(function (x) { return x !== rid; }); drawStrip(sp); previewEdit(sp);
+    }
+    else if ((b = e.target.closest("[data-eid]"))) {
+      var cid = b.dataset.eid; editing.media = [cid].concat(editing.media.filter(function (x) { return x !== cid; })); drawStrip(sp); previewEdit(sp);
+    }
     else if (e.target.closest("[data-ecover]")) {
       var ids = editing.media.filter(function (x) { return byId[x]; }); if (ids.length < 2) return;
       editing.media = ids.slice(1).concat(ids[0]);
       var fi = sp.querySelector(".feat img"); fi.animate([{ opacity: 1, filter: "blur(0)" }, { opacity: .3, filter: "blur(4px)" }, { opacity: 1, filter: "blur(0)" }], { duration: 420, easing: "ease" });
-      fi.src = src(editing.media[0]); var sm = sp.querySelectorAll(".smalls img"); sm.forEach(function (im, k) { if (editing.media[k + 1]) im.src = src(editing.media[k + 1], "thumb"); });
+      drawStrip(sp); previewEdit(sp);
     }
     else if (e.target.closest("[data-ephotos]")) { pickFor = { id: editing.id, media: editing.media.slice() }; startPick(); }
     else if ((b = e.target.closest("[data-edel]"))) {
@@ -403,7 +424,7 @@
     var m = byId[id], box = $("lb-media"); box.className = "media";
     if (!m) { box.innerHTML = ""; return; }
     if (m.kind === "video") box.innerHTML = '<video controls playsinline preload="metadata" poster="' + (m.display ? "/media/" + id + "/display" : "") + '" src="/media/' + id + '/orig"' + (toned ? ' class="toned"' : "") + '></video>';
-    else { box.innerHTML = '<img alt="" src="' + src(id) + '"' + (toned ? ' class="toned"' : "") + '>'; box.classList.add("fit"); }
+    else { box.innerHTML = '<img alt="" decoding="async" src="/media/' + id + '/orig" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'' + src(id) + '\'}"' + (toned ? ' class="toned"' : "") + '>'; box.classList.add("fit"); }
   }
   function openMoment(id, k) {
     var m = D.moments.find(function (x) { return x.id === id; }); if (!m) return;
@@ -465,7 +486,7 @@
     names.forEach(function (n) {
       var m = byFirst[n], c = m && cover(m); if (m) done++;
       var b = document.createElement("button"); b.type = "button"; b.className = "first" + (m ? " done" : "");
-      b.innerHTML = '<span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div class="ph2">' + (c ? '<img loading="lazy" alt=""' + (m.tone ? "" : ' class="raw"') + ' src="' + src(c, "thumb") + '">' : '<em>' + (m ? "★" : "not yet") + '</em>') + '</div><b>' + esc(n) + '</b><small>' + (m ? fmt(day(m.date)) + " · " + ageLong(day(m.date)) : D.owner ? "Mark a Moment with this to tick it" : DAD + " ticks this when it happens") + '</small>';
+      b.innerHTML = '<span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div class="ph2">' + (c ? '<img loading="lazy" alt=""' + (m.tone ? "" : ' class="raw"') + ' src="' + src(c, "display") + '">' : '<em>' + (m ? "★" : "not yet") + '</em>') + '</div><b>' + esc(n) + '</b><small>' + (m ? fmt(day(m.date)) + " · " + ageLong(day(m.date)) : D.owner ? "Mark a Moment with this to tick it" : DAD + " ticks this when it happens") + '</small>';
       b.setAttribute("aria-label", n + (m ? ", done " + fmt(day(m.date)) : ", not yet"));
       b.onclick = function () {
         if (m) { openMoment(m.id, 0); return; }
@@ -776,12 +797,14 @@
     if (p.file) { p.url = URL.createObjectURL(p.file); html = RayaUpload.kindOf(p.file) === "video" ? '<video src="' + p.url + '" muted playsinline autoplay loop></video>' : '<img alt="" src="' + p.url + '">'; }
     else { var m = byId[p.id]; if (!m) return; html = '<img alt="" src="' + src(p.id) + '">'; }
     picked.push(p);
-    var b = document.createElement("button"); b.type = "button"; b.innerHTML = html + '<span class="rm" aria-hidden="true" style="position:absolute;top:2px;right:4px;font-size:16px;color:#fff;text-shadow:0 1px 3px #000">×</span>';
-    b.style.position = "relative"; b.setAttribute("aria-label", "Use as the cover print. Tap again to remove."); p.el = b; p.html = html;
+    var b = document.createElement("button"); b.type = "button"; b.innerHTML = html; b.setAttribute("aria-label", "Use as the cover print"); p.el = b; p.html = html;
+    var x = document.createElement("span"); x.className = "rmx"; x.setAttribute("role", "button"); x.tabIndex = 0; x.setAttribute("aria-label", "Remove this photo from the Moment"); x.textContent = "×";
+    x.onclick = function (e) { e.stopPropagation(); removeTray(p); };
+    x.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); removeTray(p); } };
+    b.appendChild(x);
     b.onclick = function () {
-      if (picked[0] === p && picked.length > 1 && b.classList.contains("on")) { removeTray(p); return; }
       picked.splice(picked.indexOf(p), 1); picked.unshift(p); tray.insertBefore(b, tray.firstChild);
-      tray.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); }); b.classList.add("on"); $("pv-img").innerHTML = html; bump();
+      tray.querySelectorAll("button").forEach(function (y) { y.classList.remove("on"); }); b.classList.add("on"); $("pv-img").innerHTML = html; bump();
     };
     tray.appendChild(b);
     if (picked.length === 1) { b.classList.add("on"); $("pv-img").innerHTML = html; bump(); }

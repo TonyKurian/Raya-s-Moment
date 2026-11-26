@@ -1,6 +1,6 @@
 // Raya's Moments service worker: lets the app open fast and install on a phone.
 // The album itself always comes fresh from the network when there is one.
-const SHELL = "rm-shell-v2", PICS = "rm-pics-v1";
+const SHELL = "rm-shell-v3", PICS = "rm-pics-v1";
 const FILES = ["/", "/app.js", "/upload.js", "/manifest.webmanifest", "/icon.svg", "/icon-192.png"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES))); self.skipWaiting(); });

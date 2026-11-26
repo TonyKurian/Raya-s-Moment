@@ -437,7 +437,8 @@ html[data-as="family"] .tony-only, html[data-as="family"] nav.tabs a.add, html[d
 
 
 /* ---------- Album tone: photos blend into the theme (original kept) ---------- */
-:root{--tone:sepia(.3) saturate(.8) hue-rotate(-12deg) contrast(.92) brightness(1.06)}
+/* Album tone: a gentle warm-pink colour wash only. No softening, no contrast loss, originals untouched. */
+:root{--tone:sepia(.14) saturate(1.06) hue-rotate(-6deg)}
 .print img,.print video,.first .ph2 img,.face .pp,.lb .toned,.pv.toned .img img,.pv.toned .img video,.row3 img,.slide img,.otd img,.saver .s{filter:var(--tone);transition:filter 300ms ease}
 .raw img,.raw video,.raw.pp,img.raw,.saver .s.raw{filter:none}
 .pv .img::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 120% at 50% 40%, transparent 55%, rgba(120,50,80,.22)), linear-gradient(rgba(255,160,200,.28), rgba(255,200,170,.18));mix-blend-mode:soft-light;opacity:0;transition:opacity 300ms ease;z-index:1}
@@ -533,6 +534,16 @@ html[data-as="tony"] .btn.signin{display:none}
 .printbook .pg img{max-width:90%;max-height:70vh;border:14px solid #fff;box-shadow:0 0 0 1px #eee}
 .printbook .pg h2{font-size:40px;margin:16px 0 0;font-weight:500}
 
+/* Remove photos while editing */
+.estrip{flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}
+.estrip .et{position:relative;width:64px;height:64px;border:0;padding:0;cursor:pointer;background:var(--linen-2);border-radius:4px;overflow:visible}
+.estrip .et img{width:100%;height:100%;object-fit:cover;display:block;border-radius:4px}
+.estrip .et.cov{outline:3px solid var(--pink);outline-offset:1px}
+.estrip .et .cv{position:absolute;left:3px;bottom:3px;font-size:9.5px;font-weight:700;background:var(--pink);color:#fff;padding:1px 5px;border-radius:999px}
+.rmx{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:var(--ink);color:#fff;font-size:15px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform 160ms var(--ease-out)}
+.rmx:active{transform:scale(.9)}
+.estrip-note{flex-basis:100%;font-size:12.5px;color:var(--soft)}
+.tray button{position:relative;overflow:visible}
 </style>
 </head>
 <body>
