@@ -1,0 +1,15 @@
+{
+  "name": "Raya’s Moments",
+  "short_name": "Raya",
+  "description": "The story of Raya, one Moment at a time.",
+  "start_url": "/#home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbe1ec",
+  "theme_color": "#fbe1ec",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

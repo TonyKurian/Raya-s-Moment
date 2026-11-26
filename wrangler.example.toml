@@ -1,0 +1,23 @@
+# Example only. Raya's Moments is set up in the Cloudflare dashboard (see README.md),
+# so this file is not used when the site deploys. Copy it to wrangler.toml only if you
+# want to deploy from the command line with `npx wrangler pages deploy`.
+name = "rayas-moments"
+pages_build_output_dir = "public"
+compatibility_date = "2026-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rayas-moments"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "rayas-moments-media"
+
+[vars]
+# The only email allowed to upload and edit.
+OWNER_EMAIL = ""
+# Cloudflare Zero Trust team name, e.g. "rayas" for rayas.cloudflareaccess.com
+ACCESS_TEAM = ""
+# Application Audience (AUD) tag of the Access application that protects /tony/*
+ACCESS_AUD = ""

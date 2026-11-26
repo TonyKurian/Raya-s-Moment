@@ -1,0 +1,14 @@
+{
+  "name": "rayas-moments",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Raya's Moments: a family album app, hosted on Cloudflare Pages with R2 and D1.",
+  "scripts": {
+    "dev": "wrangler pages dev public --d1 DB=rayas-moments --r2 MEDIA=rayas-moments-media --binding DEV_AUTH=1 --binding OWNER_EMAIL=dev@localhost --port 8788",
+    "test": "node test/auth.test.mjs && node test/e2e.cjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.168.0"
+  },
+  "type": "module"
+}
