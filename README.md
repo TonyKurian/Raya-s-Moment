@@ -18,18 +18,17 @@ Photos placed in Moments get a soft pink film tone that is added when they are s
 |---|---|
 | Pages and app code | `public/` (plain HTML, CSS and JS, with no build step) |
 | Public API: view, hearts, letters | `functions/api/` |
-| Tony's API: upload and edit | `functions/tony/api/`, guarded by `functions/tony/_middleware.js` |
+| Tony's API: upload and edit | `functions/tony/api/`, guarded by `functions/tony/_middleware.js` (which also serves the sign-in page) |
 | Photo and video files | `functions/media/`, served from R2 |
 | Database tables | `lib/schema.js`, created automatically on first use |
-| Sign-in check | `lib/auth.js`, which verifies Cloudflare Access tokens |
+| Sign-in check | `lib/session.js` handles the password and its signed cookie. `lib/auth.js` handles the optional Cloudflare Access tokens |
 
-Hosting is on Cloudflare Pages, with these pieces:
+Hosting is on Cloudflare Pages. Tony signs in with a password that is kept as a Cloudflare secret. The other pieces:
 
 | Piece | What it does |
 |---|---|
 | R2 | Stores the files (no fee for viewing) |
 | D1 | Stores Moments, Gallery details, firsts and letters |
-| Cloudflare Access | Handles Tony's sign-in with a one-time code sent to his email |
 
 ### Uploads
 
@@ -40,7 +39,7 @@ When you upload a photo, your phone makes two smaller copies before sending it:
 
 The original is then uploaded untouched. Videos get a poster frame. Videos over 90 MB are uploaded in 50 MB parts.
 
-## Going live (one time, about 15 minutes in the Cloudflare dashboard)
+## Going live (one time, about 10 minutes in the Cloudflare dashboard)
 
 1. **R2 storage.** Go to **R2 Object Storage** and enable it. Cloudflare asks for a card even on the free plan. Then select **Create bucket** and name it `rayas-moments-media`.
 2. **Database.** Go to **Storage & Databases → D1**, select **Create**, and name it `rayas-moments`.
@@ -53,22 +52,14 @@ The original is then uploaded untouched. Videos get a poster frame. Videos over 
 4. **Connect storage.** Go to the Pages project, then **Settings → Bindings**.
    1. Add **D1 database**: variable name `DB`, database `rayas-moments`.
    2. Add **R2 bucket**: variable name `MEDIA`, bucket `rayas-moments-media`.
-5. **Tony's sign-in.**
-   1. Go to **Zero Trust**. The first time, pick a team name, for example `rayas`, and choose the Free plan.
-   2. Go to **Access → Applications → Add an application → Self-hosted**.
-   3. Set the name to Raya's Moments, the domain to `<your-project>.pages.dev`, and the path to `tony`.
-   4. Add a policy: Action **Allow**, Include **Emails**, then Tony's email.
-   5. For the login method, keep **One-time PIN**.
-   6. Save, then copy the **Application Audience (AUD) Tag**.
-6. **Settings.** Go to the Pages project, then **Settings → Variables and Secrets**, and add these three:
+5. **Tony's password.** In the Pages project, go to **Settings → Variables and Secrets** and choose **+ Add**:
+   - Type: **Secret**
+   - Name: `OWNER_PASSWORD`
+   - Value: the password Tony will use to sign in. Pick a long one.
+6. **Redeploy** so the new setting applies. In the Pages project, open the **Deployments** tab, press **⋯** on the latest deployment, and choose **Retry deployment**. Any new push to `main` does the same.
+7. **Sign in.** Open the site, press **Tony's sign in**, and enter the password. The device stays signed in for six months. To sign every device out, change the password.
 
-   | Variable | Value |
-   |---|---|
-   | `OWNER_EMAIL` | Tony's email (several emails can be separated by commas) |
-   | `ACCESS_TEAM` | the team name from step 5, for example `rayas` |
-   | `ACCESS_AUD` | the AUD tag from step 5 |
-
-7. **Redeploy** so the new settings apply. In the Pages project, open the **Deployments** tab, press the **⋯** menu at the right of the latest deployment, and choose **Retry deployment**. Any new push to `main` does the same. Then open the site and press **Tony's sign in**.
+*(Optional, instead of a password: Cloudflare Access with an emailed one-time code. Protect the path `/tony` with an Access application, then set `OWNER_EMAIL`, `ACCESS_TEAM` and `ACCESS_AUD`. The app accepts either method.)*
 
 From then on, every change pushed to the `main` branch goes live by itself.
 
