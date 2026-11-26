@@ -163,13 +163,38 @@
       if (!reduce && slides.length > 1) slideT = setInterval(nextSlide, 6000);
     }
 
-    // On this day: same day and month in an earlier year, else the same date in an earlier month
-    var otd = null, label = "On this day";
-    list.forEach(function (m) { var d = day(m.date); if (d < today && d.getDate() === today.getDate() && d.getMonth() === today.getMonth()) { otd = m; label = "On this day, " + (today.getFullYear() - d.getFullYear() === 1 ? "last year" : (today.getFullYear() - d.getFullYear()) + " years ago"); } });
-    if (!otd) list.forEach(function (m) { var d = day(m.date); if (d < today && d.getDate() === today.getDate()) { otd = m; var n = monthsOld(today) - monthsOld(d); label = "On this day, " + (n === 1 ? "last month" : n + " months ago"); } });
-    if (!otd && list.length > 3) { otd = list[Math.floor((today.getDate() * 7) % list.length)]; label = "From the album"; }
-    $("otd").hidden = !otd;
-    if (otd) { $("otd-img").src = src(cover(otd), "thumb"); $("otd-img").className = otd.tone ? "" : "raw"; $("otd-k").textContent = label; $("otd-t").textContent = otd.title; $("otd").onclick = function () { openMoment(otd.id, 0); }; }
+    // On this day: look back for Moments first, then any Gallery photo or video from this date.
+    //  1. same day and month in an earlier year   2. same day of the month in an earlier month
+    //  3. otherwise the nearest Moment or photo, so the card is never empty once there is something.
+    var gal = galleryItems().filter(function (g) { return new Date(g.taken) < today; });
+    var cands = list.map(function (m) { return { d: day(m.date), m: m }; })
+      .concat(gal.map(function (g) { var t = new Date(g.taken); return { d: new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12), g: g }; }))
+      .filter(function (c) { return c.d < today; });
+    function calMonths(d) { return (today.getFullYear() - d.getFullYear()) * 12 + today.getMonth() - d.getMonth(); }
+    function pick(test) { var hit = cands.filter(test); var ms = hit.filter(function (c) { return c.m; }); return (ms.length ? ms : hit).sort(function (a, b) { return a.d - b.d; })[0] || null; }
+    var otd = pick(function (c) { return c.d.getDate() === today.getDate() && c.d.getMonth() === today.getMonth(); }), label;
+    if (otd) { var yrs = today.getFullYear() - otd.d.getFullYear(); label = "On this day, " + (yrs === 1 ? "last year" : yrs + " years ago"); }
+    if (!otd) { otd = pick(function (c) { return c.d.getDate() === today.getDate(); }); if (otd) { var n = calMonths(otd.d); label = "On this day, " + (n === 1 ? "last month" : n + " months ago"); } }
+    if (!otd && cands.length) {
+      // nearest by day of the year
+      var doy = function (d) { return Math.floor((new Date(2001, d.getMonth(), d.getDate()) - new Date(2001, 0, 1)) / 864e5); }, t0 = doy(today);
+      otd = cands.slice().sort(function (a, b) { var x = Math.abs(doy(a.d) - t0), y = Math.abs(doy(b.d) - t0); x = Math.min(x, 365 - x); y = Math.min(y, 365 - y); return x - y || (a.m ? -1 : 1); })[0];
+      label = "Around this time, " + fmt(otd.d).replace(/^\d+ /, "");
+    }
+    var card = $("otd");
+    card.hidden = !otd && !D.owner;
+    if (otd && otd.m) {
+      var mm = otd.m; $("otd-img").hidden = false; $("otd-img").src = src(cover(mm), "thumb"); $("otd-img").className = mm.tone ? "" : "raw";
+      $("otd-k").textContent = label; $("otd-t").textContent = mm.title; card.onclick = function () { openMoment(mm.id, 0); };
+    } else if (otd) {
+      var g = otd.g; $("otd-img").hidden = false; $("otd-img").className = "raw"; $("otd-img").src = "/media/" + g.id + "/" + (g.thumb ? "thumb" : g.display ? "display" : "orig");
+      $("otd-k").textContent = label; $("otd-t").textContent = (g.kind === "video" ? "A video from " : "A photo from ") + fmt(otd.d);
+      card.onclick = function () { lastFocus = card; openGallery(g.id, true); };
+    } else {
+      $("otd-img").hidden = true; $("otd-k").textContent = "On this day";
+      $("otd-t").textContent = "Your memories from today’s date will show here";
+      card.onclick = function () { location.hash = "#gallery"; };
+    }
 
     var latest = $("latest"); latest.innerHTML = "";
     var last = list.slice(-4).reverse();
@@ -393,8 +418,10 @@
     $("lb-prev").hidden = $("lb-next").hidden = false;
     lbOpen();
   }
-  function openGallery(id) {
-    var list = galleryList(), k = list.indexOf(id); if (k < 0) return;
+  function openGallery(id, all) {
+    var list = galleryList(), k = list.indexOf(id);
+    if (k < 0 || all) { list = galleryItems().slice().sort(function (a, b) { return a.taken < b.taken ? 1 : -1; }).map(function (m) { return m.id; }); k = list.indexOf(id); }
+    if (k < 0) return;
     ctx = { type: "g", id: id, list: list, k: k };
     var it = byId[id], d = new Date(it.taken), used = D.moments.filter(function (m) { return m.media.indexOf(id) >= 0; });
     showMedia(id, false);
