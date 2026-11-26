@@ -147,16 +147,21 @@
     var show = $("show");
     show.querySelectorAll(".slide").forEach(function (s) { s.remove(); });
     clearInterval(slideT); slides = []; si = 0;
-    show.classList.toggle("none", !list.length);
-    if (!list.length) {
+    // The print stack: newest Moments first, topped up with recent Gallery photos so there is always something to flip.
+    var used = {}; D.moments.forEach(function (m) { m.media.forEach(function (x) { used[x] = 1; }); });
+    var prints = list.slice(-8).reverse().map(function (m) { return { id: cover(m), title: m.title, tone: m.tone, m: m.id }; });
+    galleryItems().filter(function (g) { return g.kind === "photo" && !used[g.id]; }).sort(function (a, b) { return a.taken < b.taken ? 1 : -1; })
+      .slice(0, Math.max(0, 10 - prints.length)).forEach(function (g) { prints.push({ id: g.id, title: fmt(new Date(g.taken)), tone: true }); });
+    show.classList.toggle("none", !prints.length);
+    $("show").nextElementSibling.hidden = prints.length < 2;
+    if (!prints.length) {
       var e = document.createElement("div"); e.className = "slide on";
       e.innerHTML = '<b>' + (D.owner ? "Your first Moment<br>goes here" : "The first Moments<br>are on their way") + '</b>';
       show.insertBefore(e, show.querySelector(".cap")); slides.push(e); $("s-cap").textContent = "";
     } else {
-      var pick = list.slice(-8).reverse();
-      pick.forEach(function (m, k) {
-        var s = document.createElement("div"); s.className = "slide" + (k === 0 ? " on" : "") + (m.tone ? "" : " raw"); s.dataset.m = m.id;
-        s.innerHTML = '<img alt="' + esc(m.title) + '" src="' + src(cover(m)) + '"' + (k > 1 ? ' loading="lazy"' : "") + '>';
+      prints.forEach(function (pr, k) {
+        var s = document.createElement("div"); s.className = "slide" + (k === 0 ? " on" : "") + (pr.tone ? "" : " raw"); s.dataset.t = pr.title; if (pr.m) s.dataset.m = pr.m;
+        s.innerHTML = '<img alt="' + esc(pr.title) + '" decoding="async" src="' + src(pr.id) + '"' + (k > 1 ? ' loading="lazy"' : "") + '>';
         show.insertBefore(s, show.querySelector(".cap")); slides.push(s);
       });
       slideCap();
@@ -206,11 +211,11 @@
     });
   }
   function slideCap() {
-    var s = slides[si], m = s && D.moments.find(function (x) { return x.id === s.dataset.m; }), c = $("s-cap");
-    c.classList.add("swap"); setTimeout(function () { c.textContent = m ? m.title : ""; c.classList.remove("swap"); }, 220);
+    var s = slides[si], c = $("s-cap");
+    c.classList.add("swap"); setTimeout(function () { c.textContent = s && s.dataset.t || ""; c.classList.remove("swap"); }, 220);
   }
   function nextSlide() { if (slides.length < 2) return; slides[si].classList.remove("on"); si = (si + 1) % slides.length; slides[si].classList.add("on"); slideCap(); }
-  $("show").addEventListener("click", function () { if (slides.length > 1) { nextSlide(); clearInterval(slideT); if (!reduce) slideT = setInterval(nextSlide, 6000); } else if (D.owner && !D.moments.length) location.hash = "#add"; });
+  $("show").addEventListener("click", function () { if (slides.length === 1 && slides[0].dataset.t) { toast("Add more photos or Moments and the prints will flip."); return; } if (slides.length > 1) { nextSlide(); clearInterval(slideT); if (!reduce) slideT = setInterval(nextSlide, 6000); } else if (D.owner && !D.moments.length) location.hash = "#add"; });
   $("show").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("show").click(); } });
 
   // Screensaver: every Moment's featured print, full screen
