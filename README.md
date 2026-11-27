@@ -6,7 +6,7 @@ The story of Raya, one Moment at a time. Family and anyone with the link can vie
 - **Moments:** one chapter per year, with a bead for each Moment. Tony can edit everything inline: title, words, date, cover, photos, first, birthday and album look.
 - **Gallery:** every photo and video, filed by month from the date it was taken. It has bulk upload, select, move, replace, delete and "Make a Moment".
 - **Firsts:** the milestone checklist. A first is ticked when a Moment is marked with it.
-- **Letters:** family write a letter that stays sealed until a chosen birthday. Tony approves each letter before it shows.
+- **Letters:** family write a letter that stays sealed until a chosen birthday. Tony approves each letter before it shows. Tony can also add a photo of a letter (e.g. a handwritten one) and choose "Open now" so family can read it straight away. Older databases get the new `letters.image_id` column automatically on first use, nothing to run by hand.
 - **Photo book:** each year's Moments as a flip book, which can be printed or saved as a PDF.
 - **Installs as an app** on phones, using "Add to Home Screen".
 

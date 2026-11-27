@@ -62,6 +62,30 @@ const S = __dirname, OUT = process.env.OUT || __dirname, U = 'http://localhost:8
   await p.goto(U + "/#letters"); await p.reload(); await p.waitForSelector("html[data-ready]"); await p.waitForTimeout(600); console.log("pending", await p.$$eval('#pending .pl', x => x.length));
   await p.click('#pending .pl .btn.pri'); await p.waitForTimeout(500); console.log('envelopes', await p.$$eval('.envelope:not(.new)', x => x.map(e => e.textContent)));
   await p.screenshot({ path: OUT + '/s-letters.png' });
+  // Home prints show the whole photo
+  await p.goto(U + '/#home'); await p.waitForTimeout(400);
+  console.log('slide fit', await p.$eval('.slide.on img', i => getComputedStyle(i).objectFit));
+  // Photo letter from Tony, open now
+  const galBefore = await p.evaluate(() => fetch('/tony/api/data').then(r => r.json()).then(d => d.media.length));
+  await p.goto(U + '/#letters'); await p.waitForTimeout(300);
+  await p.click('.envelope.new'); await p.fill('#wl-from', 'Dad');
+  await p.setInputFiles('#wl-img', S + '/fx/p3.jpg'); await p.selectOption('#wl-age', '0');
+  await p.click('#wl-form button[type=submit]');
+  await p.waitForFunction(() => document.querySelector('.envelope .letter.ph img'), null, { timeout: 20000 }); await p.waitForTimeout(400);
+  const galAfter = await p.evaluate(() => fetch('/tony/api/data').then(r => r.json()).then(d => d.media.length));
+  console.log('photo letter toast', await p.textContent('#toast'), 'gallery unchanged', galBefore === galAfter);
+  if (galBefore !== galAfter) errs.push('letter photo leaked into the Gallery');
+  await p.screenshot({ path: OUT + '/s-letters-photo.png' });
+  await f.setViewportSize({ width: 1280, height: 900 });
+  await f.goto(U + '/?as=family#letters'); await f.reload(); await f.waitForSelector('html[data-ready]'); await f.waitForTimeout(600);
+  console.log('fam open-now option', await f.$$eval('#wl-age option[value="0"]', x => x.length));
+  await f.click('.envelope:has(.letter.ph)'); await f.waitForSelector('#lb.open');
+  const nat = await f.$eval('#lb-media img', i => [i.naturalWidth, getComputedStyle(i).objectFit]);
+  console.log('fam reads photo letter', nat, await f.textContent('#lb-heart'));
+  if (!nat[0]) errs.push('photo letter image did not load');
+  await f.screenshot({ path: OUT + '/s-fam-letter.png' });
+  const sealed = await f.evaluate(() => fetch('/api/data').then(r => r.json()).then(d => d.letters.filter(l => !l.open).map(l => [l.body, l.image])));
+  console.log('sealed letters hidden', JSON.stringify(sealed));
   console.log('ERRORS', errs);
   const real = errs.filter(x => !/Failed to load resource/.test(x)); if (real.length) process.exitCode = 1;
   await b.close();

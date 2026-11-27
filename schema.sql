@@ -54,7 +54,11 @@ CREATE TABLE IF NOT EXISTS letters (
   open_age INTEGER NOT NULL,       -- years old when it opens
   body TEXT NOT NULL,
   approved INTEGER NOT NULL DEFAULT 0,
+  image_id TEXT,                   -- media id of a photo letter (e.g. a handwritten one); body may then be ''
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+
+-- Databases made before photo letters get the column automatically (lib/schema.js). By hand it would be:
+--   ALTER TABLE letters ADD COLUMN image_id TEXT;
 
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);

@@ -127,6 +127,7 @@ h2.big em{font-family:var(--hand);font-style:normal;color:var(--pink);font-size:
 .latest{padding-block:10px 90px}
 .latest h3{font-family:var(--display);font-weight:400;font-size:28px;margin:0 0 18px}
 .row3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.row3 .print img{object-fit:contain;background:linear-gradient(160deg,var(--linen),var(--linen-2))}
 .row3 .print:nth-child(odd){transform:rotate(-2deg)}
 .row3 .print:nth-child(even){transform:rotate(1.5deg) translateY(10px)}
 @media (max-width:860px){.home{grid-template-columns:1fr;gap:30px}.row3{grid-template-columns:repeat(2,minmax(0,1fr))}.stack .cap{font-size:28px}.slide{border-width:12px;border-bottom-width:64px}}
@@ -310,6 +311,12 @@ h2.big em{font-family:var(--hand);font-style:normal;color:var(--pink);font-size:
 .to{position:absolute;z-index:3;left:16px;right:16px;bottom:12px;display:flex;justify-content:space-between;align-items:end;gap:8px}
 .to b{font-family:var(--hand);font-size:25px;font-weight:500;line-height:1}
 .to small{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--pink-deep)}
+.letter.ph{padding:6px;display:grid;place-items:center;overflow:hidden}
+.letter.ph img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.wl .lphoto{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wl .lphoto img{width:64px;height:64px;object-fit:cover;border:4px solid #fff;box-shadow:var(--shadow);transform:rotate(-3deg)}
+.wl .lphoto .or{font-size:14px;color:var(--soft)}
+.lfull{font-size:14px;font-weight:700;color:var(--pink-deep)}
 .envelope.new{background:transparent;box-shadow:none;outline:2px dashed var(--pink);outline-offset:-2px;display:grid;place-items:center}
 .envelope.new span{font-family:var(--hand);font-size:30px;color:var(--pink-deep)}
 @media (max-width:860px){.env{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -473,8 +480,13 @@ html[data-as="tony"] .btn.signin{display:none}
 @media (hover:hover) and (pointer:fine){.signed a:hover{color:var(--ink)}}
 
 .slide{background:var(--paper)}
-.slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.slide{overflow:hidden}
+/* The whole photo shows, never cropped. A soft, blurred copy of it fills the rest of the print. */
+.slide::before{content:"";position:absolute;inset:-24px;background:var(--linen) var(--ph,none) center/cover no-repeat;filter:blur(22px) saturate(.9);opacity:.55}
+.slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.stack.none .slide::before{display:none}
 .print video{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.lb .nav .btn[hidden]{display:none}
 .lb .media{position:relative}
 .lb .media img,.lb .media video{width:100%;max-height:70vh;aspect-ratio:auto;object-fit:contain;display:block;background:#f3e3ea}
 .lb .media img{aspect-ratio:1;object-fit:cover}
@@ -734,6 +746,7 @@ html[data-as="tony"] .btn.signin{display:none}
     <p class="wl-sub" id="wl-sub">It stays sealed until the birthday you choose. Tony checks each letter before it goes in the album.</p>
     <div class="field"><label for="wl-from">From</label><input id="wl-from" type="text" maxlength="60" placeholder="e.g. Grandma" autocomplete="name"></div>
     <div class="field"><label for="wl-age">Opens when she turns</label><select id="wl-age"></select></div>
+    <div class="field tony-only"><span class="l">A photo of a letter</span><div class="lphoto"><label class="btn" for="wl-img" id="wl-pick">Choose a photo</label><input id="wl-img" type="file" accept="image/*" hidden><img id="wl-prev" alt="" hidden><button type="button" class="btn" id="wl-clear" hidden>Remove</button><span class="or" id="wl-or">For a handwritten letter or a card. You can add words below too, or leave them empty.</span></div></div>
     <div class="field"><label for="wl-body">Your letter</label><textarea id="wl-body" rows="8" maxlength="6000" placeholder="Dear Raya,"></textarea></div>
     <div class="acts"><button class="btn pri" type="submit">Seal the letter</button><span class="status" id="wl-st" role="status"></span></div>
   </form>

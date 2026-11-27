@@ -161,10 +161,17 @@ export async function onRequest({ request, env, params, data }) {
   if (a === "letters") {
     if (m === "POST" && !id) {
       const b = await body(request);
+      // Tony can choose 0 = open now, so the family can read it straight away.
       const from = clip(b.from, 60), text = clip(b.body, 6000), age = Math.round(+b.openAge);
-      if (!from || !text || !(age >= 1 && age <= 30)) return bad("Add who it is from, the letter and an age from 1 to 30.");
-      await env.DB.prepare("INSERT INTO letters (id, from_name, open_age, body, approved) VALUES (?, ?, ?, ?, 1)")
-        .bind(newId(), from, age, text).run();
+      let image = null;
+      if (typeof b.image === "string" && b.image) {
+        const row = await env.DB.prepare("SELECT kind FROM media WHERE id = ? AND ready = 1").bind(b.image).first();
+        if (!row || row.kind !== "photo") return bad("That photo did not finish uploading. Please try again.");
+        image = b.image;
+      }
+      if (!from || !(text || image) || !(age >= 0 && age <= 30)) return bad("Add who it is from, the letter or a photo of it, and when it opens.");
+      await env.DB.prepare("INSERT INTO letters (id, from_name, open_age, body, approved, image_id) VALUES (?, ?, ?, ?, 1, ?)")
+        .bind(newId(), from, age, text, image).run();
       return json({ ok: true });
     }
     if (m === "PATCH" && id) {
@@ -173,14 +180,16 @@ export async function onRequest({ request, env, params, data }) {
       if ("approved" in b) f.approved = b.approved ? 1 : 0;
       if ("from" in b) f.from_name = clip(b.from, 60);
       if ("body" in b) f.body = clip(b.body, 6000);
-      if ("openAge" in b) f.open_age = Math.min(30, Math.max(1, Math.round(+b.openAge) || 1));
+      if ("openAge" in b && Number.isFinite(+b.openAge)) f.open_age = Math.min(30, Math.max(0, Math.round(+b.openAge)));
       const keys = Object.keys(f);
       if (!keys.length) return bad("Nothing to change.");
       await env.DB.prepare(`UPDATE letters SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`).bind(...keys.map((k) => f[k]), id).run();
       return json({ ok: true });
     }
     if (m === "DELETE" && id) {
+      const r = await env.DB.prepare("SELECT image_id FROM letters WHERE id = ?").bind(id).first();
       await env.DB.prepare("DELETE FROM letters WHERE id = ?").bind(id).run();
+      if (r && r.image_id) await deleteMedia(env, r.image_id);
       return json({ ok: true });
     }
   }
