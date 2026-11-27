@@ -442,6 +442,14 @@ html[data-as="family"] .tony-only, html[data-as="family"] nav.tabs a.add, html[d
 .ebar select{font:inherit;font-size:14px;padding:9px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink)}
 .btn.danger{color:#b3261e}
 .btn.danger.arm{background:#b3261e;color:#fff}
+.del-btn{color:#b3261e}
+.lb .card.dm{padding:26px 24px 22px;width:min(440px,100%)}
+.dm h3{font-family:var(--hand);font-size:34px;line-height:1.05;margin:0 0 10px}
+.dm .dm-p{margin:0 0 14px;color:var(--soft)}
+.dm .dm-p b{color:var(--ink)}
+.dm .dm-note{margin:8px 0 0 30px;font-size:13.5px;color:var(--soft)}
+.dm .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:20px}
+.dm .dm-go{background:#b3261e;color:#fff}
 .spread.gone{transition:opacity 300ms ease, transform 300ms var(--ease-out);opacity:0;transform:scale(.97)}
 .lbtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 0 16px}
 .lbtools select{font:inherit;font-size:14px;padding:9px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink)}
@@ -756,6 +764,16 @@ html[data-as="tony"] .btn.signin{display:none}
     <div class="field"><label for="wl-body">Your letter</label><textarea id="wl-body" rows="8" maxlength="6000" placeholder="Dear Raya,"></textarea></div>
     <div class="acts"><button class="btn pri" type="submit">Seal the letter</button><span class="status" id="wl-st" role="status"></span></div>
   </form>
+</div>
+<div class="lb" id="dm" role="alertdialog" aria-modal="true" aria-labelledby="dm-h" aria-describedby="dm-p" aria-hidden="true">
+  <div class="card dm">
+    <button class="x" id="dm-x" type="button" aria-label="Close">×</button>
+    <h3 id="dm-h">Delete this <em>Moment</em>?</h3>
+    <p class="dm-p" id="dm-p"></p>
+    <label class="chk" id="dm-mwrap"><input type="checkbox" id="dm-media" checked> <span id="dm-ml"></span></label>
+    <p class="dm-note" id="dm-note"></p>
+    <div class="acts"><button class="btn" type="button" id="dm-no">Keep it</button><button class="btn danger dm-go" type="button" id="dm-go">Delete Moment</button></div>
+  </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 

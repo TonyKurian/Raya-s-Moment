@@ -310,7 +310,7 @@
       '<div class="story"><span class="chip ms ' + TAPES[i % 4] + '">' + esc(m.birthday && mo > 0 && mo % 12 === 0 ? NTH(mo / 12) + " birthday" : monthLabel(mo)) + '</span>' +
       '<h3>' + esc(m.title) + '</h3><div class="when">' + fmt(d) + ' · ' + ageLong(d) + (count ? ' · ' + count : "") + (m.edited ? '<span class="edited">Edited</span>' : "") + '</div>' +
       (m.words ? '<p class="words">“' + esc(m.words) + '”</p><div class="by">' + DAD + '’s words</div>' : '<p class="words"></p>') +
-      '<div class="tools">' + heartBtn(m) + (m.voice ? voiceChip(m.voice) : "") + (m.first ? '<span class="first-badge">★ ' + esc(m.first) + '</span>' : "") + '<button type="button" class="btn edit-btn tony-only press" data-edit="' + m.id + '">✎ Edit</button></div>' +
+      '<div class="tools">' + heartBtn(m) + (m.voice ? voiceChip(m.voice) : "") + (m.first ? '<span class="first-badge">★ ' + esc(m.first) + '</span>' : "") + '<button type="button" class="btn edit-btn tony-only press" data-edit="' + m.id + '">✎ Edit</button><button type="button" class="btn del-btn tony-only press" data-del="' + m.id + '" aria-label="Delete this Moment">🗑 Delete</button></div>' +
       '<div class="ebar"><button type="button" class="btn pri" data-esave>Save</button>' + (ids.length > 1 ? '<button type="button" class="btn" data-ecover>Swap cover photo</button>' : "") +
       '<button type="button" class="btn" data-ephotos>Change photos</button><input type="date" class="edate" data-edate aria-label="Date" min="' + isoDay(new Date(BIRTH.getFullYear() - 1, BIRTH.getMonth(), BIRTH.getDate())) + '">' +
       '<select data-efirst aria-label="Mark as a first"><option value="">Not a first</option></select>' +
@@ -390,6 +390,7 @@
   spreads.addEventListener("click", function (e) {
     var b;
     if ((b = e.target.closest("[data-edit]"))) { startEdit(b.dataset.edit); return; }
+    if ((b = e.target.closest("[data-del]"))) { askDelete(b.dataset.del); return; }
     if (!editing) return;
     var sp = $("sp-" + editing.id);
     if (e.target.closest("[data-esave]")) saveEdit();
@@ -407,20 +408,56 @@
       drawStrip(sp); previewEdit(sp);
     }
     else if (e.target.closest("[data-ephotos]")) { pickFor = { id: editing.id, media: editing.media.slice() }; startPick(); }
-    else if ((b = e.target.closest("[data-edel]"))) {
-      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to delete"; setTimeout(function () { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Delete Moment"; } }, 3000); return; }
-      var id = editing.id; editing = null; sp.classList.add("gone");
-      api("DELETE", "/tony/api/moments/" + id).then(function () {
-        D.moments = D.moments.filter(function (x) { return x.id !== id; });
-        setTimeout(function () { renderAll(); toast("Moment deleted. Its photos stay in the Gallery."); }, 300);
-      }).catch(function (e) { sp.classList.remove("gone"); fail(e); });
-    }
+    else if (e.target.closest("[data-edel]")) askDelete(editing.id);
   });
   spreads.addEventListener("keydown", function (e) {
     if (!editing) return;
     if (e.key === "Enter" && e.target.matches(".story h3")) { e.preventDefault(); saveEdit(); }
     if (e.key === "Escape") { e.stopPropagation(); cancelEdit(); }
   }, true);
+
+  /* ---------- Deleting a Moment (Tony) ---------- */
+  var dm = $("dm"), dmId = null, dmFocus = null;
+  function ownMedia(id) {
+    // This Moment's photos and videos that no other Moment uses (those get deleted with it if Tony ticks the box)
+    var m = D.moments.find(function (x) { return x.id === id; }); if (!m) return [];
+    var keep = {};
+    D.moments.forEach(function (o) { if (o.id !== id) o.media.forEach(function (x) { keep[x] = 1; }); });
+    D.letters.forEach(function (l) { (l.images || []).forEach(function (x) { keep[x] = 1; }); });
+    return m.media.filter(function (x, k, a) { return byId[x] && !keep[x] && a.indexOf(x) === k; });
+  }
+  function askDelete(id) {
+    var m = D.moments.find(function (x) { return x.id === id; }); if (!m) return;
+    dmId = id;
+    var mine = ownMedia(id), shared = m.media.filter(function (x) { return byId[x]; }).length - mine.length;
+    var v = mine.filter(function (x) { return byId[x].kind === "video"; }).length, p = mine.length - v;
+    var what = [p ? p + (p === 1 ? " photo" : " photos") : "", v ? v + (v === 1 ? " video" : " videos") : ""].filter(Boolean).join(" and ");
+    $("dm-p").innerHTML = "<b>“" + esc(m.title) + "”</b> from " + esc(fmt(day(m.date))) + " will be gone from the album for everyone. This can’t be undone.";
+    $("dm-mwrap").hidden = !mine.length;
+    $("dm-media").checked = true;
+    $("dm-ml").textContent = "Also delete its " + what + " from the Gallery";
+    $("dm-note").textContent = shared > 0 ? (shared === 1 ? "1 photo is also in another Moment, so it stays." : shared + " photos are also in other Moments, so they stay.") : (mine.length ? "Untick to keep the photos in the Gallery." : "");
+    $("dm-note").hidden = !$("dm-note").textContent;
+    $("dm-go").disabled = false; $("dm-go").textContent = "Delete Moment";
+    dmFocus = document.activeElement; dm.classList.add("open"); dm.setAttribute("aria-hidden", "false"); $("dm-no").focus();
+  }
+  function closeDelete() { dm.classList.remove("open"); dm.setAttribute("aria-hidden", "true"); dmId = null; if (dmFocus && dmFocus.isConnected) dmFocus.focus(); }
+  $("dm-x").onclick = closeDelete; $("dm-no").onclick = closeDelete;
+  dm.addEventListener("click", function (e) { if (e.target === dm) closeDelete(); });
+  dm.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); closeDelete(); } });
+  $("dm-go").onclick = function () {
+    var id = dmId; if (!id) return;
+    var withMedia = !$("dm-mwrap").hidden && $("dm-media").checked, gone = withMedia ? ownMedia(id) : [];
+    var go = this; go.disabled = true; go.textContent = "Deleting…";
+    api("DELETE", "/tony/api/moments/" + id + (withMedia ? "?media=1" : "")).then(function () {
+      if (editing && editing.id === id) editing = null;
+      var sp = $("sp-" + id); if (sp) sp.classList.add("gone");
+      D.moments = D.moments.filter(function (x) { return x.id !== id; });
+      if (gone.length) { D.media = D.media.filter(function (x) { return gone.indexOf(x.id) < 0; }); index(); }
+      closeDelete();
+      setTimeout(function () { renderAll(); toast(gone.length ? "Moment and its " + (gone.length === 1 ? "photo" : gone.length + " photos") + " deleted." : "Moment deleted. Its photos stay in the Gallery."); }, 300);
+    }).catch(function (e) { go.disabled = false; go.textContent = "Delete Moment"; fail(e); });
+  };
 
   /* ---------- Lightbox ---------- */
   var lb = $("lb"), ctx = null, lastFocus;

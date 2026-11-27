@@ -90,6 +90,21 @@ const S = __dirname, OUT = process.env.OUT || __dirname, U = 'http://localhost:8
   await f.screenshot({ path: OUT + '/s-fam-letter.png' });
   const sealed = await f.evaluate(() => fetch('/api/data').then(r => r.json()).then(d => d.letters.filter(l => !l.open).map(l => [l.body, l.image])));
   console.log('sealed letters hidden', JSON.stringify(sealed));
+  // Delete a Moment from its spread, with its own photos
+  await p.goto(U + '/#moments'); await p.waitForTimeout(500);
+  const before = await p.evaluate(() => fetch('/tony/api/data').then(r => r.json()).then(d => [d.moments.length, d.media.length]));
+  const nm = await p.$$eval('.spread', x => x.length);
+  await p.click('.spread [data-del] >> nth=0'); await p.waitForSelector('#dm.open');
+  console.log('delete dialog', await p.textContent('#dm-p'), '|', await p.isVisible('#dm-mwrap') ? await p.textContent('#dm-ml') : 'no photos', '|', await p.textContent('#dm-note'));
+  await p.waitForTimeout(400); await p.screenshot({ path: OUT + '/s-delete.png' });
+  await p.click('#dm-no'); await p.waitForTimeout(300);
+  if (await p.$$eval('.spread', x => x.length) !== nm) errs.push('Keep it deleted the Moment');
+  await p.click('.spread [data-del] >> nth=0'); await p.waitForSelector('#dm.open');
+  const exp = await p.evaluate(() => document.getElementById('dm-mwrap').hidden ? 0 : (document.getElementById('dm-ml').textContent.match(/\d+/g) || []).reduce((a, b) => a + +b, 0));
+  await p.click('#dm-go'); await p.waitForFunction(n => document.querySelectorAll('.spread').length === n - 1, nm, { timeout: 10000 });
+  const after = await p.evaluate(() => fetch('/tony/api/data').then(r => r.json()).then(d => [d.moments.length, d.media.length]));
+  console.log('deleted', before, '->', after, 'expected media gone', exp, await p.textContent('#toast'));
+  if (after[0] !== before[0] - 1 || after[1] !== before[1] - exp) errs.push('moment delete counts wrong');
   console.log('ERRORS', errs);
   const real = errs.filter(x => !/Failed to load resource/.test(x)); if (real.length) process.exitCode = 1;
   await b.close();

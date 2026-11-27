@@ -135,11 +135,26 @@ export async function onRequest({ request, env, params, data }) {
       return r ? json(momentOut(r)) : bad("That Moment is gone.", 404);
     }
     if (m === "DELETE" && id) {
-      // The photos stay in the Gallery. Only a voice note recorded for this Moment goes with it.
-      const r = await env.DB.prepare("SELECT voice_id FROM moments WHERE id = ?").bind(id).first();
+      // ?media=1 also deletes the Moment's photos and videos, except any another Moment or a letter still uses.
+      // Without it the photos stay in the Gallery. A voice note recorded for this Moment always goes with it.
+      const r = await env.DB.prepare("SELECT media, voice_id FROM moments WHERE id = ?").bind(id).first();
+      if (!r) return json({ ok: true, removed: 0 });
       await env.DB.prepare("DELETE FROM moments WHERE id = ?").bind(id).run();
-      if (r && r.voice_id) await deleteMedia(env, r.voice_id);
-      return json({ ok: true });
+      if (r.voice_id) await deleteMedia(env, r.voice_id);
+      let removed = 0;
+      if (new URL(request.url).searchParams.get("media") === "1") {
+        let list = [];
+        try { list = JSON.parse(r.media || "[]"); } catch { list = []; }
+        for (const mid of new Set(list)) {
+          if (typeof mid !== "string" || !mid) continue;
+          const pat = `%"${mid}"%`;
+          const inMoment = await env.DB.prepare("SELECT 1 FROM moments WHERE media LIKE ? LIMIT 1").bind(pat).first();
+          const inLetter = await env.DB.prepare("SELECT 1 FROM letters WHERE image_id = ? OR image_id LIKE ? LIMIT 1").bind(mid, pat).first();
+          if (inMoment || inLetter) continue;
+          await deleteMedia(env, mid); removed++;
+        }
+      }
+      return json({ ok: true, removed });
     }
   }
 
