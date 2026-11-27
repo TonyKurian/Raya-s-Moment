@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS letters (
   open_age INTEGER NOT NULL,       -- years old when it opens
   body TEXT NOT NULL,
   approved INTEGER NOT NULL DEFAULT 0,
-  image_id TEXT,                   -- media id of a photo letter (e.g. a handwritten one); body may then be ''
+  image_id TEXT,                   -- photo letter: one media id, or a JSON array of ids for several pages; body may then be ''
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 

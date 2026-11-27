@@ -467,6 +467,7 @@
   function step(d) {
     if (!ctx) return;
     if (ctx.type === "g") { var n = (ctx.k + d + ctx.list.length) % ctx.list.length; openGallery(ctx.list[n]); return; }
+    if (ctx.type === "l") { var pn = (ctx.l.images || []).length; if (pn > 1) readLetter(ctx.l, (ctx.k + d + pn) % pn); return; }
     if (ctx.type !== "m") return;
     var all = sortedMoments().filter(cover), i = all.findIndex(function (x) { return x.id === ctx.id; }), m = all[i];
     var len = m ? m.media.filter(function (x) { return byId[x]; }).length : 0, k = ctx.k + d;
@@ -547,7 +548,8 @@
     var list = D.letters.filter(function (l) { return l.approved; });
     list.forEach(function (l) {
       var b = document.createElement("button"); b.type = "button"; b.className = "envelope";
-      var inner = l.image ? '<span class="letter ph"><img alt="" loading="lazy" src="/media/' + l.image + '/thumb"></span>'
+      var imgs = l.images || [];
+      var inner = imgs.length ? '<span class="letter ph"><img alt="" loading="lazy" src="/media/' + imgs[0] + '/thumb">' + (imgs.length > 1 ? '<span class="n">' + imgs.length + ' pages</span>' : "") + '</span>'
         : '<span class="letter">' + esc(l.open || D.owner ? ((l.body || "").slice(0, 60) + "…") : (l.peek || (l.photo ? "A letter in their own hand…" : ""))) + '</span>';
       b.innerHTML = inner + '<span class="flap"></span><span class="seal">' + esc(NAME[0]) + '</span><span class="to"><b>From ' + esc(l.from) + '</b><small>' + opensWord(l) + '</small></span>';
       b.setAttribute("aria-label", (l.photo ? "Photo letter" : "Letter") + " from " + l.from + ", " + (l.open ? "open" : "opens when she turns " + l.openAge));
@@ -572,32 +574,43 @@
     });
   }
   function opensWord(l) { return l.openAge === 0 ? "Open to read" : (l.open ? "Opened at " : "Opens at ") + l.openAge; }
-  function readLetter(l) {
-    ctx = { type: "l" };
+  function readLetter(l, k) {
+    var imgs = l.images || []; k = k || 0;
+    ctx = { type: "l", l: l, k: k };
     $("lb-media").innerHTML = ""; $("lb-media").className = "media fit";
-    if (l.image) $("lb-media").innerHTML = '<img alt="Letter from ' + esc(l.from) + '" src="/media/' + l.image + '/display">';
+    if (imgs.length) $("lb-media").innerHTML = '<img alt="Letter from ' + esc(l.from) + (imgs.length > 1 ? ", page " + (k + 1) + " of " + imgs.length : "") + '" src="/media/' + imgs[k] + '/display">';
     $("lb-cap").textContent = "From " + l.from;
     $("lb-w").className = "lettertext"; $("lb-w").textContent = l.body || "";
     var when = l.openAge === 0 ? "" : l.open ? "Opened at " + l.openAge : "Opens when she turns " + l.openAge + (D.owner ? ". Only you can read it before then." : "");
-    $("lb-heart").innerHTML = '<span class="by">' + when + (l.image ? (when ? " · " : "") + '<a class="lfull" href="/media/' + l.image + '/orig" target="_blank" rel="noopener">Open full size</a>' : "") + '</span>';
+    $("lb-heart").innerHTML = '<span class="by">' + when + (imgs.length > 1 ? (when ? " · " : "") + "Page " + (k + 1) + " of " + imgs.length : "") + (imgs.length ? (when || imgs.length > 1 ? " · " : "") + '<a class="lfull" href="/media/' + imgs[k] + '/orig" target="_blank" rel="noopener">Open full size</a>' : "") + '</span>';
     $("lb-tools").innerHTML = D.owner ? '<button type="button" class="btn danger" id="lb-ldel">Delete letter</button>' : "";
+    $("lb-prev").hidden = $("lb-next").hidden = imgs.length < 2;
     if ($("lb-ldel")) $("lb-ldel").onclick = function () { var b = this; if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to delete"; return; } api("DELETE", "/tony/api/letters/" + l.id).then(function () { D.letters = D.letters.filter(function (x) { return x !== l; }); renderLetters(); closeLB(); }).catch(fail); };
-    $("lb-prev").hidden = $("lb-next").hidden = true;
-    lbOpen();
+    if (!lb.classList.contains("open")) lbOpen();
   }
   var wl = $("wl");
   (function () { var s = $("wl-age"); for (var a = 1; a <= 21; a++) { var o = document.createElement("option"); o.value = a; o.textContent = NTH(a) + " birthday" + (a === 18 ? " (18)" : ""); s.appendChild(o); } s.value = 18; })();
   var openNow = document.createElement("option"); openNow.value = 0; openNow.textContent = "Open now, family can read it";
-  var wlFile = null;
-  function setWLImg(f) {
-    wlFile = f || null; var pv = $("wl-prev");
-    if (pv.src) URL.revokeObjectURL(pv.src);
-    if (wlFile) pv.src = URL.createObjectURL(wlFile); else pv.removeAttribute("src");
-    pv.hidden = $("wl-clear").hidden = !wlFile; $("wl-pick").textContent = wlFile ? "Change photo" : "Choose a photo";
-    $("wl-or").hidden = !!wlFile; $("wl-img").value = "";
+  var wlFiles = [];
+  function drawWLImgs() {
+    var box = $("wl-prev");
+    [].forEach.call(box.querySelectorAll("img"), function (i) { URL.revokeObjectURL(i.src); });
+    box.innerHTML = "";
+    wlFiles.forEach(function (f, k) {
+      var s = document.createElement("span"), u = URL.createObjectURL(f);
+      s.innerHTML = '<img alt="Page ' + (k + 1) + '" src="' + u + '"><button type="button" aria-label="Remove page ' + (k + 1) + '">×</button>';
+      s.querySelector("button").onclick = function () { wlFiles.splice(k, 1); drawWLImgs(); };
+      box.appendChild(s);
+    });
+    $("wl-pick").textContent = wlFiles.length ? "+ Add more" : "Choose photos";
+    $("wl-or").hidden = !!wlFiles.length; $("wl-img").value = "";
   }
-  $("wl-img").addEventListener("change", function () { var f = this.files[0]; if (f && RayaUpload.kindOf(f) !== "photo") { $("wl-st").textContent = "That isn’t a photo."; return; } setWLImg(f); $("wl-st").textContent = ""; });
-  $("wl-clear").onclick = function () { setWLImg(null); };
+  function setWLImg() { wlFiles = []; drawWLImgs(); }
+  $("wl-img").addEventListener("change", function () {
+    var fs = [].filter.call(this.files, function (f) { return RayaUpload.kindOf(f) === "photo"; });
+    $("wl-st").textContent = fs.length < this.files.length ? "Only photos can go in a letter." : "";
+    wlFiles = wlFiles.concat(fs).slice(0, 30); drawWLImgs();
+  });
   function openWL() {
     $("wl-st").textContent = ""; $("wl-sub").textContent = D.owner ? "It stays sealed until the birthday you choose." : "It stays sealed until the birthday you choose. " + DAD + " checks each letter before it goes in the album.";
     var age = Math.floor(monthsOld(today) / 12); if (D.owner && !openNow.parentNode) $("wl-age").insertBefore(openNow, $("wl-age").firstChild);
@@ -612,17 +625,23 @@
     e.preventDefault();
     var data = { from: $("wl-from").value.trim(), openAge: +$("wl-age").value, body: $("wl-body").value.trim() };
     if (!data.from) { $("wl-st").textContent = "Who is it from?"; $("wl-from").focus(); return; }
-    var file = D.owner ? wlFile : null;
-    if (!data.body && !file) { $("wl-st").textContent = D.owner ? "Write the letter or add a photo of it." : "Write the letter first."; $("wl-body").focus(); return; }
-    var go = $("wl-form").querySelector("button[type=submit]"), upId = null; go.disabled = true;
-    var up = file ? RayaUpload.uploadFile(file, function (p) { $("wl-st").textContent = "Uploading the photo… " + Math.round(p * 100) + "%"; }).then(function (m) { upId = m.id; data.image = m.id; }) : Promise.resolve();
+    var files = D.owner ? wlFiles.slice() : [];
+    if (!data.body && !files.length) { $("wl-st").textContent = D.owner ? "Write the letter or add photos of it." : "Write the letter first."; $("wl-body").focus(); return; }
+    var go = $("wl-form").querySelector("button[type=submit]"), upIds = [], up = Promise.resolve(); go.disabled = true;
+    files.forEach(function (file, k) {
+      up = up.then(function () {
+        return RayaUpload.uploadFile(file, function (p) { $("wl-st").textContent = "Uploading " + (files.length > 1 ? "photo " + (k + 1) + " of " + files.length : "the photo") + "… " + Math.round(p * 100) + "%"; })
+          .then(function (m) { upIds.push(m.id); });
+      });
+    });
+    up = up.then(function () { if (upIds.length) data.images = upIds; });
     up.then(function () { return api("POST", D.owner ? "/tony/api/letters" : "/api/letters", data); }).then(function () {
       go.disabled = false; $("wl-body").value = ""; setWLImg(null); closeWL();
       if (D.owner) { reload(); toast(data.openAge === 0 ? "Added to her letters. Family can read it now." : "Sealed until she turns " + data.openAge + "."); }
       else toast("Thank you. Your letter is sealed and waiting for " + DAD + " to add it.");
     }).catch(function (e) {
       go.disabled = false; $("wl-st").textContent = e.message;
-      if (upId) api("DELETE", "/tony/api/media/" + upId).catch(function () {}); // don't leave a stray photo in the Gallery
+      upIds.forEach(function (id) { api("DELETE", "/tony/api/media/" + id).catch(function () {}); }); // don't leave stray photos in the Gallery
     });
   });
 

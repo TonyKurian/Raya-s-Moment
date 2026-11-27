@@ -314,7 +314,13 @@ h2.big em{font-family:var(--hand);font-style:normal;color:var(--pink);font-size:
 .letter.ph{padding:6px;display:grid;place-items:center;overflow:hidden}
 .letter.ph img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .wl .lphoto{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.wl .lphoto img{width:64px;height:64px;object-fit:cover;border:4px solid #fff;box-shadow:var(--shadow);transform:rotate(-3deg)}
+.lthumbs{display:flex;gap:10px;flex-wrap:wrap}
+.lthumbs:empty{display:none}
+.lthumbs span{position:relative}
+.lthumbs img{width:64px;height:64px;object-fit:cover;border:4px solid #fff;box-shadow:var(--shadow);transform:rotate(-3deg);display:block}
+.lthumbs span:nth-child(even) img{transform:rotate(2.5deg)}
+.lthumbs button{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;border:0;background:var(--pink-deep);color:#fff;font-size:15px;line-height:1;cursor:pointer;padding:0}
+.letter.ph .n{position:absolute;right:6px;bottom:6px;background:var(--butter);font-family:var(--body);font-size:11px;font-weight:700;padding:2px 6px}
 .wl .lphoto .or{font-size:14px;color:var(--soft)}
 .lfull{font-size:14px;font-weight:700;color:var(--pink-deep)}
 .envelope.new{background:transparent;box-shadow:none;outline:2px dashed var(--pink);outline-offset:-2px;display:grid;place-items:center}
@@ -746,7 +752,7 @@ html[data-as="tony"] .btn.signin{display:none}
     <p class="wl-sub" id="wl-sub">It stays sealed until the birthday you choose. Tony checks each letter before it goes in the album.</p>
     <div class="field"><label for="wl-from">From</label><input id="wl-from" type="text" maxlength="60" placeholder="e.g. Grandma" autocomplete="name"></div>
     <div class="field"><label for="wl-age">Opens when she turns</label><select id="wl-age"></select></div>
-    <div class="field tony-only"><span class="l">A photo of a letter</span><div class="lphoto"><label class="btn" for="wl-img" id="wl-pick">Choose a photo</label><input id="wl-img" type="file" accept="image/*" hidden><img id="wl-prev" alt="" hidden><button type="button" class="btn" id="wl-clear" hidden>Remove</button><span class="or" id="wl-or">For a handwritten letter or a card. You can add words below too, or leave them empty.</span></div></div>
+    <div class="field tony-only"><span class="l">Photos of a letter</span><div class="lphoto"><span class="lthumbs" id="wl-prev"></span><label class="btn" for="wl-img" id="wl-pick">Choose photos</label><input id="wl-img" type="file" accept="image/*" multiple hidden><span class="or" id="wl-or">For a handwritten letter or a card, one photo per page. You can add words below too, or leave them empty.</span></div></div>
     <div class="field"><label for="wl-body">Your letter</label><textarea id="wl-body" rows="8" maxlength="6000" placeholder="Dear Raya,"></textarea></div>
     <div class="acts"><button class="btn pri" type="submit">Seal the letter</button><span class="status" id="wl-st" role="status"></span></div>
   </form>

@@ -69,7 +69,7 @@ const S = __dirname, OUT = process.env.OUT || __dirname, U = 'http://localhost:8
   const galBefore = await p.evaluate(() => fetch('/tony/api/data').then(r => r.json()).then(d => d.media.length));
   await p.goto(U + '/#letters'); await p.waitForTimeout(300);
   await p.click('.envelope.new'); await p.fill('#wl-from', 'Dad');
-  await p.setInputFiles('#wl-img', S + '/fx/p3.jpg'); await p.selectOption('#wl-age', '0');
+  await p.setInputFiles('#wl-img', [S + '/fx/p3.jpg', S + '/fx/p4.jpg']); await p.setInputFiles('#wl-img', S + '/fx/p6.jpg'); console.log('letter thumbs', await p.$$eval('#wl-prev img', x => x.length)); await p.selectOption('#wl-age', '0');
   await p.click('#wl-form button[type=submit]');
   await p.waitForFunction(() => document.querySelector('.envelope .letter.ph img'), null, { timeout: 20000 }); await p.waitForTimeout(400);
   const galAfter = await p.evaluate(() => fetch('/tony/api/data').then(r => r.json()).then(d => d.media.length));
@@ -79,9 +79,13 @@ const S = __dirname, OUT = process.env.OUT || __dirname, U = 'http://localhost:8
   await f.setViewportSize({ width: 1280, height: 900 });
   await f.goto(U + '/?as=family#letters'); await f.reload(); await f.waitForSelector('html[data-ready]'); await f.waitForTimeout(600);
   console.log('fam open-now option', await f.$$eval('#wl-age option[value="0"]', x => x.length));
-  await f.click('.envelope:has(.letter.ph)'); await f.waitForSelector('#lb.open');
+  await f.click('.envelope:has(.letter.ph .n)'); await f.waitForSelector('#lb.open');
+  await f.waitForFunction(() => { const i = document.querySelector('#lb-media img'); return i && i.complete && i.naturalWidth; }, null, { timeout: 10000 }).catch(() => {});
   const nat = await f.$eval('#lb-media img', i => [i.naturalWidth, getComputedStyle(i).objectFit]);
   console.log('fam reads photo letter', nat, await f.textContent('#lb-heart'));
+  const first = await f.getAttribute('#lb-media img', 'src'); await f.click('#lb-next'); await f.waitForTimeout(300);
+  const second = await f.getAttribute('#lb-media img', 'src'); console.log('page 2', await f.textContent('#lb-heart'), first !== second);
+  if (first === second) errs.push('letter pages did not turn');
   if (!nat[0]) errs.push('photo letter image did not load');
   await f.screenshot({ path: OUT + '/s-fam-letter.png' });
   const sealed = await f.evaluate(() => fetch('/api/data').then(r => r.json()).then(d => d.letters.filter(l => !l.open).map(l => [l.body, l.image])));

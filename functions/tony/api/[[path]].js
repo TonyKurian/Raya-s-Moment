@@ -1,5 +1,5 @@
 // Tony's API: upload, edit and delete. The middleware in /tony has already checked it is him.
-import { json, bad, body, clip, newId, isDate, okKind, allData, momentOut } from "../../../lib/util.js";
+import { json, bad, body, clip, newId, isDate, okKind, allData, momentOut, letterImageIds } from "../../../lib/util.js";
 
 const VARIANTS = ["orig", "display", "thumb"];
 const PART = 50 * 1024 * 1024; // multipart chunk the app uses for big videos
@@ -163,12 +163,14 @@ export async function onRequest({ request, env, params, data }) {
       const b = await body(request);
       // Tony can choose 0 = open now, so the family can read it straight away.
       const from = clip(b.from, 60), text = clip(b.body, 6000), age = Math.round(+b.openAge);
-      let image = null;
-      if (typeof b.image === "string" && b.image) {
-        const row = await env.DB.prepare("SELECT kind FROM media WHERE id = ? AND ready = 1").bind(b.image).first();
-        if (!row || row.kind !== "photo") return bad("That photo did not finish uploading. Please try again.");
-        image = b.image;
+      // One photo or several (pages of a handwritten letter).
+      const ids = (Array.isArray(b.images) ? b.images : typeof b.image === "string" ? [b.image] : [])
+        .filter((x) => typeof x === "string" && x).slice(0, 30);
+      for (const pid of ids) {
+        const row = await env.DB.prepare("SELECT kind FROM media WHERE id = ? AND ready = 1").bind(pid).first();
+        if (!row || row.kind !== "photo") return bad("A photo did not finish uploading. Please try again.");
       }
+      const image = !ids.length ? null : ids.length === 1 ? ids[0] : JSON.stringify(ids);
       if (!from || !(text || image) || !(age >= 0 && age <= 30)) return bad("Add who it is from, the letter or a photo of it, and when it opens.");
       await env.DB.prepare("INSERT INTO letters (id, from_name, open_age, body, approved, image_id) VALUES (?, ?, ?, ?, 1, ?)")
         .bind(newId(), from, age, text, image).run();
@@ -189,7 +191,7 @@ export async function onRequest({ request, env, params, data }) {
     if (m === "DELETE" && id) {
       const r = await env.DB.prepare("SELECT image_id FROM letters WHERE id = ?").bind(id).first();
       await env.DB.prepare("DELETE FROM letters WHERE id = ?").bind(id).run();
-      if (r && r.image_id) await deleteMedia(env, r.image_id);
+      for (const pid of letterImageIds(r && r.image_id)) await deleteMedia(env, pid);
       return json({ ok: true });
     }
   }
