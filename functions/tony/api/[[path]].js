@@ -167,7 +167,10 @@ export async function onRequest({ request, env, params, data }) {
       return json({ ok: true });
     }
     if (m === "DELETE" && id) {
-      await env.DB.prepare("DELETE FROM firsts WHERE name = ?").bind(decodeURIComponent(id)).run();
+      // Take it off the list. Any Moment marked with it stays, it just isn't a first any more.
+      const name = decodeURIComponent(id);
+      await env.DB.prepare("DELETE FROM firsts WHERE name = ?").bind(name).run();
+      await env.DB.prepare("UPDATE moments SET first_name = NULL WHERE first_name = ?").bind(name).run();
       return json({ ok: true });
     }
   }

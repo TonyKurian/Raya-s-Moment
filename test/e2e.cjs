@@ -105,6 +105,23 @@ const S = __dirname, OUT = process.env.OUT || __dirname, U = 'http://localhost:8
   const after = await p.evaluate(() => fetch('/tony/api/data').then(r => r.json()).then(d => [d.moments.length, d.media.length]));
   console.log('deleted', before, '->', after, 'expected media gone', exp, await p.textContent('#toast'));
   if (after[0] !== before[0] - 1 || after[1] !== before[1] - exp) errs.push('moment delete counts wrong');
+  // Delete firsts: one not yet ticked, and one a Moment is marked with
+  await p.evaluate(() => fetch('/tony/api/data').then(r => r.json()).then(d => fetch('/tony/api/moments/' + d.moments[0].id, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ first: 'First laugh' }) })));
+  await p.reload(); await p.waitForSelector('html[data-ready]');
+  await p.goto(U + '/#firsts'); await p.waitForTimeout(500);
+  const fBefore = await p.$$eval('#fgrid .first b', x => x.map(b => b.textContent));
+  const doneF = await p.$$eval('#fgrid .first.done b', x => x.map(b => b.textContent));
+  for (const n of ['First shoes'].concat(doneF.slice(0, 1))) {
+    await p.click(`#fgrid .first:has(b:text-is("${n}")) .fdel`); await p.waitForSelector('#dm.open'); await p.waitForTimeout(350);
+    console.log('first dialog', await p.textContent('#dm-h'), '|', await p.textContent('#dm-p'));
+    if (n !== 'First shoes') await p.screenshot({ path: OUT + '/s-delete-first.png' });
+    await p.click('#dm-go'); await p.waitForFunction(n => ![...document.querySelectorAll('#fgrid .first b')].some(b => b.textContent === n), n, { timeout: 10000 });
+  }
+  await p.reload(); await p.waitForSelector('html[data-ready]'); await p.goto(U + '/#firsts'); await p.waitForTimeout(500);
+  const fAfter = await p.$$eval('#fgrid .first b', x => x.map(b => b.textContent));
+  const stillMarked = await p.evaluate(n => fetch('/tony/api/data').then(r => r.json()).then(d => d.moments.filter(m => m.first === n).length), doneF[0]);
+  console.log('firsts', fBefore.length, '->', fAfter.length, 'ticked one was', doneF[0], 'moments still marked', stillMarked);
+  if (fAfter.length !== fBefore.length - 1 - (doneF.length ? 1 : 0) || stillMarked) errs.push('first delete wrong');
   console.log('ERRORS', errs);
   const real = errs.filter(x => !/Failed to load resource/.test(x)); if (real.length) process.exitCode = 1;
   await b.close();

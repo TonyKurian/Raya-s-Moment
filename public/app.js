@@ -417,7 +417,7 @@
   }, true);
 
   /* ---------- Deleting a Moment (Tony) ---------- */
-  var dm = $("dm"), dmId = null, dmFocus = null;
+  var dm = $("dm"), dmId = null, dmFocus = null, dmGo = null;
   function ownMedia(id) {
     // This Moment's photos and videos that no other Moment uses (those get deleted with it if Tony ticks the box)
     var m = D.moments.find(function (x) { return x.id === id; }); if (!m) return [];
@@ -428,7 +428,7 @@
   }
   function askDelete(id) {
     var m = D.moments.find(function (x) { return x.id === id; }); if (!m) return;
-    dmId = id;
+    dmId = id; dmGo = goDelete; $("dm-h").innerHTML = "Delete this <em>Moment</em>?";
     var mine = ownMedia(id), shared = m.media.filter(function (x) { return byId[x]; }).length - mine.length;
     var v = mine.filter(function (x) { return byId[x].kind === "video"; }).length, p = mine.length - v;
     var what = [p ? p + (p === 1 ? " photo" : " photos") : "", v ? v + (v === 1 ? " video" : " videos") : ""].filter(Boolean).join(" and ");
@@ -439,14 +439,17 @@
     $("dm-note").textContent = shared > 0 ? (shared === 1 ? "1 photo is also in another Moment, so it stays." : shared + " photos are also in other Moments, so they stay.") : (mine.length ? "Untick to keep the photos in the Gallery." : "");
     $("dm-note").hidden = !$("dm-note").textContent;
     $("dm-go").disabled = false; $("dm-go").textContent = "Delete Moment";
+    openDelete();
+  }
+  function openDelete() {
     dmFocus = document.activeElement; dm.classList.add("open"); dm.setAttribute("aria-hidden", "false"); $("dm-no").focus();
   }
   function closeDelete() { dm.classList.remove("open"); dm.setAttribute("aria-hidden", "true"); dmId = null; if (dmFocus && dmFocus.isConnected) dmFocus.focus(); }
   $("dm-x").onclick = closeDelete; $("dm-no").onclick = closeDelete;
   dm.addEventListener("click", function (e) { if (e.target === dm) closeDelete(); });
   dm.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); closeDelete(); } });
-  $("dm-go").onclick = function () {
-    var id = dmId; if (!id) return;
+  $("dm-go").onclick = function () { if (dmId && dmGo) dmGo.call(this, dmId); };
+  function goDelete(id) {
     var withMedia = !$("dm-mwrap").hidden && $("dm-media").checked, gone = withMedia ? ownMedia(id) : [];
     var go = this; go.disabled = true; go.textContent = "Deleting…";
     api("DELETE", "/tony/api/moments/" + id + (withMedia ? "?media=1" : "")).then(function () {
@@ -457,7 +460,25 @@
       closeDelete();
       setTimeout(function () { renderAll(); toast(gone.length ? "Moment and its " + (gone.length === 1 ? "photo" : gone.length + " photos") + " deleted." : "Moment deleted. Its photos stay in the Gallery."); }, 300);
     }).catch(function (e) { go.disabled = false; go.textContent = "Delete Moment"; fail(e); });
-  };
+  }
+  // Tony removes a first from the list. A Moment marked with it keeps everything else.
+  function askDeleteFirst(n) {
+    var ms = D.moments.filter(function (m) { return m.first === n; });
+    dmId = n; dmGo = goDeleteFirst; $("dm-h").innerHTML = "Delete this <em>first</em>?";
+    $("dm-p").innerHTML = "<b>“" + esc(n) + "”</b> will come off Raya’s firsts for everyone." +
+      (ms.length ? " It’s ticked on " + (ms.length === 1 ? "the Moment “" + esc(ms[0].title) + "”" : ms.length + " Moments") + ". " + (ms.length === 1 ? "That Moment stays" : "Those Moments stay") + " with all its photos, it just won’t be marked as a first." : "");
+    $("dm-mwrap").hidden = true; $("dm-note").hidden = true;
+    $("dm-go").disabled = false; $("dm-go").textContent = "Delete first";
+    openDelete();
+  }
+  function goDeleteFirst(n) {
+    var go = this; go.disabled = true; go.textContent = "Deleting…";
+    api("DELETE", "/tony/api/firsts/" + encodeURIComponent(n)).then(function () {
+      D.firsts = D.firsts.filter(function (f) { return f !== n; });
+      D.moments.forEach(function (m) { if (m.first === n) m.first = null; });
+      closeDelete(); renderAll(); ring(); toast("“" + n + "” removed from her firsts.");
+    }).catch(function (e) { go.disabled = false; go.textContent = "Delete first"; fail(e); });
+  }
 
   /* ---------- Lightbox ---------- */
   var lb = $("lb"), ctx = null, lastFocus;
@@ -536,10 +557,10 @@
         if (D.owner) { tickFirst(n, b); return; }
         $("fnote").textContent = n + " is still to come."; toast(n + " is still to come. " + DAD + " ticks it when it happens.");
       };
-      if (!m && D.owner && D.firsts.indexOf(n) >= 0) {
-        var x = document.createElement("span"); x.className = "fx tony-only"; x.textContent = "×"; x.setAttribute("role", "button"); x.setAttribute("aria-label", "Remove " + n + " from the list"); x.tabIndex = 0;
-        x.style.cssText = "position:absolute;right:8px;top:6px;font-size:20px;color:var(--soft);padding:2px 6px";
-        x.onclick = function (e) { e.stopPropagation(); api("DELETE", "/tony/api/firsts/" + encodeURIComponent(n)).then(function () { D.firsts = D.firsts.filter(function (f) { return f !== n; }); renderFirsts(); renderAddFirsts(); }).catch(fail); };
+      if (D.owner) {
+        var x = document.createElement("span"); x.className = "fdel tony-only"; x.textContent = "🗑"; x.setAttribute("role", "button"); x.setAttribute("aria-label", "Delete " + n); x.title = "Delete this first"; x.tabIndex = 0;
+        x.onclick = function (e) { e.stopPropagation(); askDeleteFirst(n); };
+        x.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); askDeleteFirst(n); } };
         b.appendChild(x);
       }
       grid.appendChild(b);
